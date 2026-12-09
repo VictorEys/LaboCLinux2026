@@ -10,6 +10,8 @@ SYSTEMLIBS = -lpthread -lz -lm -lrt -lssl -lcrypto -ldl
 
 all: Gerant Client Serveur CreationBD Publicite Caddie AccesBD
 
+
+
 Gerant: maingerant.o windowgerant.o moc_windowgerant.o
 	$(CXX) -Wno-unused-parameter maingerant.o windowgerant.o moc_windowgerant.o -o $@ $(QTLIBS) $(MYSQLLIBS) -lmysqlclient $(SYSTEMLIBS)
 
@@ -21,6 +23,8 @@ windowgerant.o: windowgerant.cpp
 
 moc_windowgerant.o: moc_windowgerant.cpp
 	$(CXX) $(CXXFLAGS) -c moc_windowgerant.cpp -o $@ $(QTFLAGSGERANT) 
+
+
 
 
 Client: mainclient.o windowclient.o moc_windowclient.o
@@ -35,17 +39,23 @@ windowclient.o: windowclient.cpp
 moc_windowclient.o: moc_windowclient.cpp
 	$(CXX) $(CXXFLAGS) -c moc_windowclient.cpp -o $@ $(QTFLAGSCLIENT) 
 
+
+
 Serveur: Serveur.cpp
 	$(CXX) Serveur.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient 
+
 
 CreationBD: CreationBD.cpp
 	$(CXX) CreationBD.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) $(SYSTEMLIBS) -lmysqlclient
 
+
 Publicite: Publicite.cpp
 	$(CXX) Publicite.cpp -o $@
 
+
 Caddie: Caddie.cpp
 	$(CXX) Caddie.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient $(SYSTEMLIBS) 
+
 
 AccesBD: AccesBD.cpp
 	$(CXX) AccesBD.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient $(SYSTEMLIBS) 

@@ -11,6 +11,7 @@
 #include <signal.h>
 #include <string.h>
 #include <unistd.h>
+#include <cerrno>
 #include "protocole.h" // contient la cle et la structure d'un message
 
 int idQ,idShm,idSem;
@@ -69,6 +70,9 @@ int main()
   	fprintf(stderr,"(SERVEUR %d) Attente d'une requete...\n",getpid());
     if (msgrcv(idQ,&m,sizeof(MESSAGE)-sizeof(long),1,0) == -1)
     {
+      if(errno == EINTR)
+        continue;
+
       perror("(SERVEUR) Erreur de msgrcv");
       msgctl(idQ,IPC_RMID,NULL);
       exit(1);
@@ -103,6 +107,8 @@ int main()
                       break;
       case LOGIN :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
+
+                      
                       break; 
 
       case LOGOUT :   // TO DO

@@ -63,7 +63,8 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
     if(msgsnd(idQ, &mConnec, sizeof(MESSAGE)- sizeof(long), 0) == -1)
     {
         perror("Erreur de 'msgsnd' Client");
-        exit(1);
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
     }
 
     // Recuperation de l'identifiant de la mémoire partagée
@@ -336,7 +337,8 @@ void WindowClient::closeEvent(QCloseEvent *event)
     if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
     {
         perror("Erreru de 'msgsnd' Client");
-        exit(1);
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
     }
 
   // envoi d'un logout si logged
@@ -353,6 +355,37 @@ void WindowClient::on_pushButtonLogin_clicked()
 {
     // Envoi d'une requete de login au serveur
     // TO DO
+    const char* nom, *mDP;
+    MESSAGE mLogin;
+
+    nom = getNom();
+    if(nom[0] == '\0' || nom[0] == ' ')
+    {
+        dialogueErreur("Erreur Nom.", "Le nom rentré est invalide !");
+        return;
+    }
+
+    mDP = getMotDePasse();
+    if(mDP[0] == '\0'|| mDP[0] == ' ')
+    {
+        dialogueErreur("Erreur Mot De Passe.", "Le mot de passe rentré est invalide !");
+        return;
+    }
+
+    mLogin.type = 1;
+    mLogin.expediteur = getpid();
+    mLogin.requete = LOGIN;
+    mLogin.data1 = isNouveauClientChecked();
+    strcpy(mLogin.data2, nom);
+    strcpy(mLogin.data3, mDP);
+
+
+    if(msgsnd(idQ, &mLogin, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        perror("Erreur de 'msgsnd' Client");
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////

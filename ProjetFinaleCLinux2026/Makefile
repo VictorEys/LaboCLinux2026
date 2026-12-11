@@ -15,13 +15,13 @@ all: Gerant Client Serveur CreationBD Publicite Caddie AccesBD
 Gerant: maingerant.o windowgerant.o moc_windowgerant.o
 	$(CXX) -Wno-unused-parameter maingerant.o windowgerant.o moc_windowgerant.o -o $@ $(QTLIBS) $(MYSQLLIBS) -lmysqlclient $(SYSTEMLIBS)
 
-maingerant.o: maingerant.cpp
+maingerant.o: maingerant.cpp windowgerant.h
 	$(CXX) $(CXXFLAGS) -c maingerant.cpp -o $@ $(QTFLAGSGERANT) 
 
-windowgerant.o: windowgerant.cpp
+windowgerant.o: windowgerant.cpp windowgerant.h
 	$(CXX) $(CXXFLAGS) -c windowgerant.cpp -o $@ $(QTFLAGSGERANT) $(MYSQLFLAGS) $(MYSQLLIBS) 
 
-moc_windowgerant.o: moc_windowgerant.cpp
+moc_windowgerant.o: moc_windowgerant.cpp windowgerant.h
 	$(CXX) $(CXXFLAGS) -c moc_windowgerant.cpp -o $@ $(QTFLAGSGERANT) 
 
 
@@ -30,34 +30,34 @@ moc_windowgerant.o: moc_windowgerant.cpp
 Client: mainclient.o windowclient.o moc_windowclient.o
 	$(CXX) mainclient.o windowclient.o moc_windowclient.o -o $@ $(QTLIBS) -lpthread
 
-mainclient.o: mainclient.cpp
+mainclient.o: mainclient.cpp windowclient.h
 	$(CXX) $(CXXFLAGS) -c mainclient.cpp -o $@ $(QTFLAGSCLIENT) 
 
-windowclient.o: windowclient.cpp
+windowclient.o: windowclient.cpp windowclient.h
 	$(CXX) $(CXXFLAGS) -c windowclient.cpp -o $@ $(QTFLAGSCLIENT) 
 
-moc_windowclient.o: moc_windowclient.cpp
+moc_windowclient.o: moc_windowclient.cpp windowclient.h
 	$(CXX) $(CXXFLAGS) -c moc_windowclient.cpp -o $@ $(QTFLAGSCLIENT) 
 
 
 
-Serveur: Serveur.cpp
-	$(CXX) Serveur.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient 
+Serveur: Serveur.cpp FichierUtilisateur.cpp FichierUtilisateur.h protocole.h
+	$(CXX) Serveur.cpp FichierUtilisateur.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient 
 
 
-CreationBD: CreationBD.cpp
+CreationBD: CreationBD.cpp protocole.h
 	$(CXX) CreationBD.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) $(SYSTEMLIBS) -lmysqlclient
 
 
-Publicite: Publicite.cpp
+Publicite: Publicite.cpp protocole.h
 	$(CXX) Publicite.cpp -o $@
 
 
-Caddie: Caddie.cpp
+Caddie: Caddie.cpp protocole.h
 	$(CXX) Caddie.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient $(SYSTEMLIBS) 
 
 
-AccesBD: AccesBD.cpp
+AccesBD: AccesBD.cpp protocole.h
 	$(CXX) AccesBD.cpp -o $@ $(MYSQLFLAGS) $(MYSQLLIBS) -lmysqlclient $(SYSTEMLIBS) 
 
 

@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <cerrno>
 #include "protocole.h" // contient la cle et la structure d'un message
+#include "FichierUtilisateur.h"
 
 int idQ,idShm,idSem;
 int fdPipe[2];
@@ -108,7 +109,99 @@ int main()
       case LOGIN :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
 
-                      
+                      int presence;
+                      if((presence = estPresent(m.data2)) > 0)
+                      {
+                        if(m.data1 == 1)
+                        {
+                          reponse.data1 = 0;
+                          strcpy(reponse.data4, "Erreur: Compte déjà existant !");
+                        }
+                        else
+                        {
+                          if(verifieMotDePasse(presence, m.data3) != 1)
+                          {
+                            reponse.data1 = 0;
+                            strcpy(reponse.data4, "Erreur: Mot de passe Incorrect !");
+                          }
+                          else
+                          {
+                            reponse.data1 = 1;
+                            strcpy(reponse.data4, "Login validé.");
+
+                            for(int i = 0; i < 6; i++)
+                            {
+                              if(tab->connexions[i].pidFenetre == m.expediteur)
+                              {
+                                strcpy(tab->connexions[i].nom, m.data2);
+                                i = 6;
+                              }
+                            }
+                          }
+                        }
+                      }
+                      else
+                      {
+                        if(m.data1 == 1)
+                        {
+                          ajouteUtilisateur(m.data2, m.data3);
+                          reponse.data1 = 1;
+                          strcpy(reponse.data4, "Client ajouté.");
+
+                          for(int i = 0; i < 6; i++)
+                            {
+                              if(tab->connexions[i].pidFenetre == m.expediteur)
+                              {
+                                strcpy(tab->connexions[i].nom, m.data2);
+                                i = 6;
+                              }
+                            }
+                        }
+                        else
+                        {
+                          reponse.data1 = 0;
+                          strcpy(reponse.data4, "Erreur: Compte Inexistant !");
+                        }
+                      }
+
+                      reponse.type = m.expediteur;
+                      reponse.expediteur = getpid();
+                      reponse.requete = LOGIN;
+                      while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                      {
+                        if(errno == EINTR)
+                        {
+                          continue;
+                        }
+
+                        perror("Erreur de 'msgsnd' Client");
+                        exit(0);
+                      }
+
+
+                      if(kill(m.expediteur, SIGUSR1) == -1)
+                      {
+                        if(errno == ESRCH)
+                        {
+                          fprintf(stderr, "Le client %d n'existe plus.", m.expediteur);
+
+                          for (int i = 0; i < 6; i++)
+                          {
+                            if (tab->connexions[i].pidFenetre == m.expediteur)
+                            {
+                              tab->connexions[i].pidFenetre = 0;
+                              tab->connexions[i].pidCaddie = 0;
+                              strcpy(tab->connexions[i].nom, "");
+                              break;
+                            }
+                          }
+                        }
+                        else
+                        {
+                          perror("Erreur de kill'SIGUSR1' Serveur->Client !");
+                        }
+                      }
+
                       break; 
 
       case LOGOUT :   // TO DO

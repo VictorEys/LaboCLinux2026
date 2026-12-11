@@ -76,6 +76,7 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
 
     // Armement des signaux
     // TO DO
+    signal(SIGUSR1, handlerSIGUSR1);
 
     // Envoi d'une requete de connexion au serveur
     // TO DO
@@ -477,6 +478,17 @@ void handlerSIGUSR1(int sig)
       switch(m.requete)
       {
         case LOGIN :
+            fprintf(stderr, "SIGUSR1 reçu par le client !\n");
+                    if(m.data1 == 0)
+                    {
+                        w->dialogueErreur("Erreur Login Au Serveur.", m.data4);
+                    }
+                    else
+                    {
+                        logged = true;
+                        w->loginOK();
+                        w->dialogueMessage("Login Validé", m.data4);
+                    }
                     break;
 
         case CONSULT : // TO DO (étape 3)

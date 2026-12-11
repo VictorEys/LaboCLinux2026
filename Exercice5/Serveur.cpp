@@ -118,7 +118,7 @@ void handlerSIGINT(int)
   fprintf(stderr, "Fermeture Serveur.\n");
   if((msgctl(idQ, IPC_RMID, NULL)) == -1)
   {
-    perror("Erreur de msgctl 'Arret Serveru'.\n");
+    perror("Erreur de msgctl 'Arret Serveur'.\n");
   }
 
   exit(0);

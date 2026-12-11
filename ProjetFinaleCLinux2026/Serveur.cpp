@@ -19,10 +19,13 @@ TAB_CONNEXIONS *tab;
 
 void afficheTab();
 
+void handlerSIGINT(int sig);
+
 int main()
 {
   // Armement des signaux
   // TO DO
+  signal(SIGINT, handlerSIGINT);
 
   // Creation des ressources
   // Creation de la file de message
@@ -75,10 +78,28 @@ int main()
     {
       case CONNECT :  // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete CONNECT reçue de %d\n",getpid(),m.expediteur);
+
+                      for(int i = 0; i<6; i++)
+                      {
+                        if (tab->connexions[i].pidFenetre == 0)
+                        {
+                          tab->connexions[i].pidFenetre = m.expediteur;
+                          i = 6;
+                        }
+                      }
                       break;
 
       case DECONNECT : // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete DECONNECT reçue de %d\n",getpid(),m.expediteur);
+
+                      for(int i=0; i<6; i++)
+                      {
+                        if(tab->connexions[i].pidFenetre == m.expediteur)
+                        {
+                          tab->connexions[i].pidFenetre = 0;
+                          i = 6;
+                        }
+                      }
                       break;
       case LOGIN :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
@@ -133,5 +154,16 @@ void afficheTab()
                                                       tab->connexions[i].nom,
                                                       tab->connexions[i].pidCaddie);
   fprintf(stderr,"\n");
+}
+
+void handlerSIGINT(int)
+{
+  fprintf(stderr, "Fermeture Serveur.\n");
+  if((msgctl(idQ, IPC_RMID, NULL)) == -1)
+  {
+    perror("Erreur de msgctl 'Arret Serveur'.\n");
+  }
+
+  exit(0);
 }
 

@@ -15,7 +15,7 @@ using namespace std;
 
 extern WindowClient *w;
 
-int idQ, idShm;
+int idQ = -1, idShm;
 bool logged;
 char* pShm;
 ARTICLE articleEnCours;
@@ -44,9 +44,27 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
     ui->tableWidgetPanier->verticalHeader()->setVisible(false);
     ui->tableWidgetPanier->horizontalHeader()->setStyleSheet("background-color: lightyellow");
 
+    
     // Recuperation de l'identifiant de la file de messages
-    //fprintf(stderr,"(CLIENT %d) Recuperation de l'id de la file de messages\n",getpid());
+    MESSAGE mConnec;
+    fprintf(stderr,"(CLIENT %d) Recuperation de l'id de la file de messages\n",getpid());
     // TO DO
+    while(idQ == -1)
+    {
+        idQ = msgget(CLE, 0);
+        fprintf(stderr, "Recherche Serveur...\n");
+        sleep(1);
+    }
+    fprintf(stderr, "Connexion établie.\n");
+
+    mConnec.type = 1;
+    mConnec.expediteur = getpid();
+    mConnec.requete = CONNECT;
+    if(msgsnd(idQ, &mConnec, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+    {
+        perror("Erreur de 'msgsnd' Client");
+        exit(1);
+    }
 
     // Recuperation de l'identifiant de la mémoire partagée
     //fprintf(stderr,"(CLIENT %d) Recuperation de l'id de la mémoire partagée\n",getpid());
@@ -311,6 +329,15 @@ void WindowClient::closeEvent(QCloseEvent *event)
 {
   // TO DO (étape 1)
   // Envoi d'une requete DECONNECT au serveur
+    MESSAGE mDeconnec;
+    mDeconnec.type = 1;
+    mDeconnec.expediteur = getpid();
+    mDeconnec.requete = DECONNECT;
+    if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
+    {
+        perror("Erreru de 'msgsnd' Client");
+        exit(1);
+    }
 
   // envoi d'un logout si logged
 

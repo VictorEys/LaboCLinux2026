@@ -78,6 +78,7 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
     // TO DO
     signal(SIGUSR1, handlerSIGUSR1);
 
+
     // Envoi d'une requete de connexion au serveur
     // TO DO
 
@@ -334,6 +335,15 @@ void WindowClient::closeEvent(QCloseEvent *event)
     MESSAGE mDeconnec;
     mDeconnec.type = 1;
     mDeconnec.expediteur = getpid();
+    mDeconnec.requete = LOGOUT;
+
+    if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
+    {
+        perror("Erreru de 'msgsnd' Client");
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
+    }
+
     mDeconnec.requete = DECONNECT;
     if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
     {
@@ -392,11 +402,25 @@ void WindowClient::on_pushButtonLogin_clicked()
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void WindowClient::on_pushButtonLogout_clicked()
 {
+    MESSAGE mLogout;
     // Envoi d'une requete CANCEL_ALL au serveur (au cas où le panier n'est pas vide)
     // TO DO
 
     // Envoi d'une requete de logout au serveur
     // TO DO
+    mLogout.type = 1;
+    mLogout.expediteur = getpid();
+    mLogout.requete = LOGOUT;
+
+    if(msgsnd(idQ, &mLogout, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        perror("Erreur de 'msgsnd' Client");
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
+    }
+
+    w->logoutOK();
+    dialogueMessage("Logout", "Vous avez été délogué.");
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -469,6 +493,8 @@ void WindowClient::on_pushButtonPayer_clicked()
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///// Handlers de signaux ////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void handlerSIGUSR1(int sig)
 {
     MESSAGE m;

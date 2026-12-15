@@ -20,6 +20,7 @@ int fdPipe[2];
 TAB_CONNEXIONS *tab;
 
 void afficheTab();
+int nbClientConnect();
 
 void handlerSIGINT(int sig);
 
@@ -108,61 +109,70 @@ int main()
                       break;
       case LOGIN :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
-
-                      int presence;
-                      if((presence = estPresent(m.data2)) > 0)
+                      
+                      if(nbClientConnect() > 6)
                       {
-                        if(m.data1 == 1)
-                        {
-                          reponse.data1 = 0;
-                          strcpy(reponse.data4, "Erreur: Compte déjà existant !");
-                        }
-                        else
-                        {
-                          if(verifieMotDePasse(presence, m.data3) != 1)
-                          {
-                            reponse.data1 = 0;
-                            strcpy(reponse.data4, "Erreur: Mot de passe Incorrect !");
-                          }
-                          else
-                          {
-                            reponse.data1 = 1;
-                            strcpy(reponse.data4, "Login validé.");
-
-                            for(int i = 0; i < 6; i++)
-                            {
-                              if(tab->connexions[i].pidFenetre == m.expediteur)
-                              {
-                                strcpy(tab->connexions[i].nom, m.data2);
-                                i = 6;
-                              }
-                            }
-                          }
-                        }
+                        reponse.data1 = 0;
+                        strcpy(reponse.data4, "Erreur: Serveur saturé !");
                       }
                       else
                       {
-                        if(m.data1 == 1)
+                        int presence;
+                        if((presence = estPresent(m.data2)) > 0)
                         {
-                          ajouteUtilisateur(m.data2, m.data3);
-                          reponse.data1 = 1;
-                          strcpy(reponse.data4, "Client ajouté.");
-
-                          for(int i = 0; i < 6; i++)
+                          if(m.data1 == 1)
+                          {
+                            reponse.data1 = 0;
+                            strcpy(reponse.data4, "Erreur: Compte déjà existant !");
+                          }
+                          else
+                          {
+                            if(verifieMotDePasse(presence, m.data3) != 1)
                             {
-                              if(tab->connexions[i].pidFenetre == m.expediteur)
+                              reponse.data1 = 0;
+                              strcpy(reponse.data4, "Erreur: Mot de passe Incorrect !");
+                            }
+                            else
+                            {
+                              reponse.data1 = 1;
+                              strcpy(reponse.data4, "Login validé.");
+
+                              for(int i = 0; i < 6; i++)
                               {
-                                strcpy(tab->connexions[i].nom, m.data2);
-                                i = 6;
+                                if(tab->connexions[i].pidFenetre == m.expediteur)
+                                {
+                                  strcpy(tab->connexions[i].nom, m.data2);
+                                  i = 6;
+                                }
                               }
                             }
+                          }
                         }
                         else
                         {
-                          reponse.data1 = 0;
-                          strcpy(reponse.data4, "Erreur: Compte Inexistant !");
+                          if(m.data1 == 1)
+                          {
+                            ajouteUtilisateur(m.data2, m.data3);
+                            reponse.data1 = 1;
+                            strcpy(reponse.data4, "Client ajouté.");
+
+                            for(int i = 0; i < 6; i++)
+                              {
+                                if(tab->connexions[i].pidFenetre == m.expediteur)
+                                {
+                                  strcpy(tab->connexions[i].nom, m.data2);
+                                  i = 6;
+                                }
+                              }
+                          }
+                          else
+                          {
+                            reponse.data1 = 0;
+                            strcpy(reponse.data4, "Erreur: Compte Inexistant !");
+                          }
                         }
                       }
+                      
 
                       reponse.type = m.expediteur;
                       reponse.expediteur = getpid();
@@ -206,6 +216,16 @@ int main()
 
       case LOGOUT :   // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGOUT reçue de %d\n",getpid(),m.expediteur);
+
+                      for(int i = 0; i < 6; i++)
+                            {
+                              if(tab->connexions[i].pidFenetre == m.expediteur)
+                              {
+                                strcpy(tab->connexions[i].nom, "");
+                                tab->connexions[i].pidCaddie = 0;
+                                i = 6;
+                              }
+                            }
                       break;
 
       case UPDATE_PUB :  // TO DO
@@ -253,6 +273,18 @@ void afficheTab()
                                                       tab->connexions[i].nom,
                                                       tab->connexions[i].pidCaddie);
   fprintf(stderr,"\n");
+}
+
+int nbClientConnect(){
+  int nbCC = 0;
+
+  for(int i = 0; i < 6; i++)
+  {
+    if(tab->connexions[i].pidFenetre != 0)
+      nbCC++;
+  }
+
+  return nbCC;
 }
 
 void handlerSIGINT(int)

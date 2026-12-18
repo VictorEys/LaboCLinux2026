@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <signal.h>
+#include <cerrno>
 #include "protocole.h" // contient la cle et la structure d'un message
 
 int idQ, idShm;
@@ -27,6 +28,7 @@ int main()
   sigset_t mask;
   sigfillset(&mask);
   sigdelset(&mask,SIGUSR1);
+  sigdelset(&mask, SIGINT);
   sigprocmask(SIG_SETMASK,&mask,NULL);
 
   // Recuperation de l'identifiant de la file de messages
@@ -38,9 +40,19 @@ int main()
   }
 
   // Recuperation de l'identifiant de la mémoire partagée
+  if((idShm = shmget(CLE, sizeof(char) * 52, 0600)) == -1)
+  {
+    perror("(Publicite) Erreur de shmget");
+    exit(1);
+  }
 
   // Attachement à la mémoire partagée
-  pShm = (char*)malloc(52); // a supprimer et remplacer par ce qu'il faut
+  if((pShm = (char *)shmat(idShm, NULL, 0)) == (char * ) -1) 
+  {
+    perror("(Publicite) Erreur de shmat");
+    exit(1);
+  }
+
 
   // Mise en place de la publicité en mémoire partagée
   char pub[51];
@@ -54,10 +66,33 @@ int main()
   while(1)
   {
     // Envoi d'une requete UPDATE_PUB au serveur
+    MESSAGE mUpPub;
+    char tmp;
+
+    mUpPub.type = 1;
+    mUpPub.expediteur = getpid();
+    mUpPub.requete = UPDATE_PUB;
+    while(msgsnd(idQ, &mUpPub, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+      if(errno == EINTR)
+      {
+        perror("(Publicite) Erreur de msgsnd");
+      }
+      else
+      {
+        exit(1);
+      }
+    }
 
     sleep(1); 
 
     // Decallage vers la gauche
+    tmp = pShm[0];
+    for(int i = 1; i <= 50; i++)
+    {
+      pShm[i - 1] = pShm[i];
+    }
+    pShm[50] = tmp;
   }
 }
 

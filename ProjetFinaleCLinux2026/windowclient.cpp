@@ -60,23 +60,39 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
     mConnec.type = 1;
     mConnec.expediteur = getpid();
     mConnec.requete = CONNECT;
-    if(msgsnd(idQ, &mConnec, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+    while(msgsnd(idQ, &mConnec, sizeof(MESSAGE)- sizeof(long), 0) == -1)
     {
-        perror("Erreur de 'msgsnd' Client");
-        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
-        return;
+        if(errno == EINTR)
+        {
+            perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+        }
+        else
+        {
+            exit(1);
+        }
     }
 
     // Recuperation de l'identifiant de la mémoire partagée
-    //fprintf(stderr,"(CLIENT %d) Recuperation de l'id de la mémoire partagée\n",getpid());
+    fprintf(stderr,"(CLIENT %d) Recuperation de l'id de la mémoire partagée\n",getpid());
     // TO DO
+    if((idShm = shmget(CLE, sizeof(char) * 52, 0600)) == -1)
+    {
+        perror("(Publicite) Erreur de shmget");
+        exit(1);
+    }
 
     // Attachement à la mémoire partagée
     // TO DO
+    if((pShm = (char *)shmat(idShm, NULL, 0)) == (char * ) -1) // a supprimer et remplacer par ce qu'il faut
+    {
+        perror("(Publicite) Erreur de shmat");
+        exit(1);
+    }
 
     // Armement des signaux
     // TO DO
     signal(SIGUSR1, handlerSIGUSR1);
+    signal(SIGUSR2, handlerSIGUSR2);
 
 
     // Envoi d'une requete de connexion au serveur
@@ -339,17 +355,15 @@ void WindowClient::closeEvent(QCloseEvent *event)
 
     if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
     {
-        perror("Erreru de 'msgsnd' Client");
+        perror("Erreur de 'msgsnd' Client");
         dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
-        return;
     }
 
     mDeconnec.requete = DECONNECT;
     if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
     {
-        perror("Erreru de 'msgsnd' Client");
+        perror("Erreur de 'msgsnd' Client");
         dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
-        return;
     }
 
   // envoi d'un logout si logged
@@ -494,6 +508,7 @@ void WindowClient::on_pushButtonPayer_clicked()
 ///// Handlers de signaux ////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void handlerSIGUSR1(int sig)
 {
@@ -509,11 +524,19 @@ void handlerSIGUSR1(int sig)
                     {
                         w->dialogueErreur("Erreur Login Au Serveur.", m.data4);
                     }
-                    else
+                    else 
                     {
-                        logged = true;
-                        w->loginOK();
-                        w->dialogueMessage("Login Validé", m.data4);
+                        if(m.data1 == 1){
+                            logged = true;
+                            w->loginOK();
+                            w->dialogueMessage("Login Validé", m.data4);
+                        }
+                        else
+                        {
+                            w->dialogueErreur("Erreur Serveur", m.data4);
+                            exit(1);
+
+                        }
                     }
                     break;
 
@@ -539,3 +562,7 @@ void handlerSIGUSR1(int sig)
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
+void handlerSIGUSR2(int sig)
+{
+    w->setPublicite(pShm);
+}

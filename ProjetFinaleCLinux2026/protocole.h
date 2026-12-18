@@ -5,7 +5,7 @@
 #define CONNECT       1  // Cl -> S
 #define DECONNECT     2  // Cl -> S
 #define LOGIN         3  // Cl -> S   1 ou 0          nom           mot de passe
-//                          S  -> Cl  1 ou 0                                       reponse en phrase pour l'utilisateur
+//                          S  -> Cl  1 ou 0 ou 2                                  reponse en phrase pour l'utilisateur
 #define LOGOUT        4  // Cl -> S 
 #define UPDATE_PUB    5  // P  -> S
 #define CONSULT       6  // Cl -> S   idArticle

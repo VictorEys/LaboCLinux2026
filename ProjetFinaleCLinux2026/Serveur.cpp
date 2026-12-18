@@ -58,8 +58,26 @@ int main()
 
   afficheTab();
 
-  // Creation du processus Publicite (étape 2)
+  // Creation de la memoire partagée et du processus Publicite(étape 2)
   // TO DO
+  if((idShm = shmget(CLE, sizeof(char) * 52, IPC_CREAT | IPC_EXCL | 0600)) == -1)
+  {
+    perror("(SERVEUR) Erreur de shmget");
+    exit(1);
+  }
+  if((tab->pidPublicite = fork()) < 0)
+  {
+    fprintf(stderr, "Erreur lors du fork Publicite");
+  }
+  else
+  {
+    if(tab->pidPublicite == 0)
+    {
+      execl("./Publicite", "Publicite", NULL);
+      perror("Erreur execl Publicite");
+      exit(1);
+    }
+  }
 
   // Creation du processus AccesBD (étape 4)
   // TO DO
@@ -112,7 +130,7 @@ int main()
                       
                       if(nbClientConnect() > 6)
                       {
-                        reponse.data1 = 0;
+                        reponse.data1 = 2;
                         strcpy(reponse.data4, "Erreur: Serveur saturé !");
                       }
                       else
@@ -229,6 +247,14 @@ int main()
                       break;
 
       case UPDATE_PUB :  // TO DO
+                      for(int i = 0; i < 6; i++)
+                      {
+                        if(tab->connexions[i].pidFenetre != 0)
+                        {
+                          kill(tab->connexions[i].pidFenetre, SIGUSR2);
+                        }
+                      }
+
                       break;
 
       case CONSULT :  // TO DO
@@ -289,10 +315,38 @@ int nbClientConnect(){
 
 void handlerSIGINT(int)
 {
+  pid_t pid;
+
+  kill(tab->pidPublicite, SIGINT);
+
+  for(int i = 0; i < 1; i++)// 1 a modifier en fonction du nbr de fork
+  {
+    while((pid = wait(NULL)) == -1)
+    {
+      if(errno == EINTR)
+      {
+        continue;
+      }
+
+      perror("(handlerSIGINT) Erreur de wait !");
+      break;
+    }
+
+    if(pid != -1)
+      printf("Processus fils %d terminé.\n", pid);
+  }
+
+  if(shmctl(idShm, IPC_RMID, NULL) == -1)
+  {
+    perror("Erreur de shmctl 'Arret Serveur'.");
+  }
+
+
+
   fprintf(stderr, "Fermeture Serveur.\n");
   if((msgctl(idQ, IPC_RMID, NULL)) == -1)
   {
-    perror("Erreur de msgctl 'Arret Serveur'.\n");
+    perror("Erreur de msgctl 'Arret Serveur'.");
   }
 
   exit(0);

@@ -20,9 +20,11 @@ int fdPipe[2];
 TAB_CONNEXIONS *tab;
 
 void afficheTab();
-int nbClientConnect();
+void verifLogin(MESSAGE* mRecu, MESSAGE* mRep);
+int isClientConnect(int pidC);
 
 void handlerSIGINT(int sig);
+void handlerSIGCHLD(int sig);
 
 int main()
 {
@@ -128,70 +130,35 @@ int main()
       case LOGIN :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
                       
-                      if(nbClientConnect() > 6)
-                      {
-                        reponse.data1 = 2;
-                        strcpy(reponse.data4, "Erreur: Serveur saturé !");
-                      }
-                      else
-                      {
-                        int presence;
-                        if((presence = estPresent(m.data2)) > 0)
-                        {
-                          if(m.data1 == 1)
-                          {
-                            reponse.data1 = 0;
-                            strcpy(reponse.data4, "Erreur: Compte déjà existant !");
-                          }
-                          else
-                          {
-                            if(verifieMotDePasse(presence, m.data3) != 1)
-                            {
-                              reponse.data1 = 0;
-                              strcpy(reponse.data4, "Erreur: Mot de passe Incorrect !");
-                            }
-                            else
-                            {
-                              reponse.data1 = 1;
-                              strcpy(reponse.data4, "Login validé.");
+                      verifLogin(&m, &reponse);
 
-                              for(int i = 0; i < 6; i++)
-                              {
-                                if(tab->connexions[i].pidFenetre == m.expediteur)
-                                {
-                                  strcpy(tab->connexions[i].nom, m.data2);
-                                  i = 6;
-                                }
-                              }
-                            }
-                          }
+                      if(reponse.data1 == 1)
+                      {
+                        int i;
+                        for(i = 0; i < 6; i++)
+                        {
+                          if(tab->connexions[i].pidFenetre == m.expediteur)
+                            break;
+                        }
+
+                        if((tab->connexions[i].pidCaddie = fork()) < 0)
+                        {
+                          perror("Erreur de fork caddie");
+                          strcpy(tab->connexions[i].nom, "");
+                          reponse.data1 = 0;
+                          strcpy(reponse.data4, "Erreur de creation du cadie. Login Echoué!");
                         }
                         else
                         {
-                          if(m.data1 == 1)
+                          if(tab->connexions[i].pidCaddie == 0)
                           {
-                            ajouteUtilisateur(m.data2, m.data3);
-                            reponse.data1 = 1;
-                            strcpy(reponse.data4, "Client ajouté.");
-
-                            for(int i = 0; i < 6; i++)
-                              {
-                                if(tab->connexions[i].pidFenetre == m.expediteur)
-                                {
-                                  strcpy(tab->connexions[i].nom, m.data2);
-                                  i = 6;
-                                }
-                              }
-                          }
-                          else
-                          {
-                            reponse.data1 = 0;
-                            strcpy(reponse.data4, "Erreur: Compte Inexistant !");
+                            execl("./Caddie", "Caddie", NULL);
+                            perror("Erreur execl Caddie");
+                            exit(1);
                           }
                         }
                       }
                       
-
                       reponse.type = m.expediteur;
                       reponse.expediteur = getpid();
                       reponse.requete = LOGIN;
@@ -203,7 +170,7 @@ int main()
                         }
 
                         perror("Erreur de 'msgsnd' Client");
-                        exit(0);
+                        exit(1);
                       }
 
 
@@ -301,17 +268,82 @@ void afficheTab()
   fprintf(stderr,"\n");
 }
 
-int nbClientConnect(){
-  int nbCC = 0;
 
+void verifLogin(MESSAGE* m, MESSAGE* reponse){
+  if(isClientConnect(m->expediteur) == -1)
+  {
+    reponse->data1 = 2;
+    strcpy(reponse->data4, "Erreur: Serveur saturé !");
+  }
+  else
+  {
+    int presence;
+    if((presence = estPresent(m->data2)) > 0)
+    {
+      if(m->data1 == 1)
+      {
+        reponse->data1 = 0;
+        strcpy(reponse->data4, "Erreur: Compte déjà existant !");
+      }
+      else
+      {
+        if(verifieMotDePasse(presence, m->data3) != 1)
+        {
+          reponse->data1 = 0;
+          strcpy(reponse->data4, "Erreur: Mot de passe Incorrect !");
+        }
+        else
+        {
+          reponse->data1 = 1;
+          strcpy(reponse->data4, "Login validé.");
+
+          for(int i = 0; i < 6; i++)
+          {
+            if(tab->connexions[i].pidFenetre == m->expediteur)
+            {
+              strcpy(tab->connexions[i].nom, m->data2);
+              i = 6;
+            }
+          }
+        }
+      }
+    }
+    else
+    {
+      if(m->data1 == 1)
+      {
+        ajouteUtilisateur(m->data2, m->data3);
+        reponse->data1 = 1;
+        strcpy(reponse->data4, "Client ajouté.");
+
+        for(int i = 0; i < 6; i++)
+          {
+            if(tab->connexions[i].pidFenetre == m->expediteur)
+            {
+              strcpy(tab->connexions[i].nom, m->data2);
+              i = 6;
+            }
+          }
+      }
+      else
+      {
+        reponse->data1 = 0;
+        strcpy(reponse->data4, "Erreur: Compte Inexistant !");
+      }
+    }
+  }
+}
+
+int isClientConnect(int pidC){
   for(int i = 0; i < 6; i++)
   {
-    if(tab->connexions[i].pidFenetre != 0)
-      nbCC++;
+    if(tab->connexions[i].pidFenetre == pidC)
+    return 1;
   }
 
-  return nbCC;
+  return -1;
 }
+
 
 void handlerSIGINT(int)
 {
@@ -350,5 +382,35 @@ void handlerSIGINT(int)
   }
 
   exit(0);
+}
+
+
+void handlerSIGCHLD(int sig){
+  pid_t pid;
+
+  
+  while((pid = wait(NULL)) == -1)
+  {
+    if(errno == EINTR)
+    {
+      continue;
+    }
+
+    perror("(handlerSIGCHLD) Erreur de wait !");
+    break;
+  }
+
+  if(pid != -1)
+  {
+    for(int i = 0; i < 6; i++)
+    {
+      if(tab->connexions[i].pidCaddie == pid)
+      {
+        tab->connexions[i].pidCaddie = 0;
+        printf("Caddie %d a été supprimé.\n", pid);
+        i = 6;
+      }
+    }
+  }
 }
 

@@ -442,6 +442,15 @@ void WindowClient::on_pushButtonSuivant_clicked()
 {
     // TO DO (étape 3)
     // Envoi d'une requete CONSULT au serveur
+    MESSAGE m;
+    m.expediteur = getpid();
+    m.type = 1;
+    m.requete = CONSULT;
+    m.data1 = articleEnCours.id + 1;
+    if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        perror("(Client) Erreur de msgsnd");
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -449,6 +458,15 @@ void WindowClient::on_pushButtonPrecedent_clicked()
 {
     // TO DO (étape 3)
     // Envoi d'une requete CONSULT au serveur
+    MESSAGE m;
+    m.expediteur = getpid();
+    m.type = 1;
+    m.requete = CONSULT;
+    m.data1 = articleEnCours.id - 1;
+    if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        perror("(Client) Erreur de msgsnd");
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -512,7 +530,7 @@ void WindowClient::on_pushButtonPayer_clicked()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void handlerSIGUSR1(int sig)
 {
-    MESSAGE m;
+    MESSAGE m, mRequete;
   
     if (msgrcv(idQ,&m,sizeof(MESSAGE)-sizeof(long),getpid(),0) != -1)  // !!! a modifier en temps voulu !!!
     {
@@ -528,6 +546,23 @@ void handlerSIGUSR1(int sig)
                     {
                         if(m.data1 == 1){
                             logged = true;
+
+                            mRequete.type = 1;
+                            mRequete.expediteur = getpid();
+                            mRequete.requete = CONSULT;
+                            mRequete.data1 = 1;
+                            while(msgsnd(idQ, &mRequete, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+                            {
+                                if(errno == EINTR)
+                                {
+                                    perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+                                }
+                                else
+                                {
+                                    exit(1);
+                                }
+                            }
+
                             w->loginOK();
                             w->dialogueMessage("Login Validé", m.data4);
                         }
@@ -541,6 +576,12 @@ void handlerSIGUSR1(int sig)
                     break;
 
         case CONSULT : // TO DO (étape 3)
+            articleEnCours.id = m.data1;
+            strcpy(articleEnCours.intitule, m.data2);
+            articleEnCours.prix = m.data5;
+            articleEnCours.stock = atoi(m.data3);
+            strcpy(articleEnCours.image, m.data4);
+            w->setArticle(articleEnCours.intitule, articleEnCours.prix, articleEnCours.stock, articleEnCours.image);
                     break;
 
         case ACHAT : // TO DO (étape 5)

@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <mysql.h>
+#include <cerrno>
 #include "protocole.h" // contient la cle et la structure d'un message
 
 int idQ;
@@ -22,9 +23,8 @@ int nbArticles = 0;
 int fdWpipe;
 int pidClient;
 
-MYSQL* connexion;
-
 void handlerSIGALRM(int sig);
+void handlerSIGPIPE(int sig);
 
 int main(int argc,char* argv[])
 {
@@ -35,6 +35,8 @@ int main(int argc,char* argv[])
 
   // Armement des signaux
   // TO DO
+  signal(SIGALRM, handlerSIGALRM);
+  signal(SIGPIPE, handlerSIGPIPE);
 
   // Recuperation de l'identifiant de la file de messages
   fprintf(stderr,"(CADDIE %d) Recuperation de l'id de la file de messages\n",getpid());
@@ -42,14 +44,6 @@ int main(int argc,char* argv[])
   {
     perror("(CADDIE) Erreur de msgget");
     exit(1);
-  }
-
-  // Connexion à la base de donnée
-  connexion = mysql_init(NULL);
-  if (mysql_real_connect(connexion,"localhost","Student","PassStudent1_","PourStudent",0,0,0) == NULL)
-  {
-    fprintf(stderr,"(SERVEUR) Erreur de connexion à la base de données...\n");
-    exit(1);  
   }
 
 
@@ -68,7 +62,11 @@ int main(int argc,char* argv[])
   {
     if (msgrcv(idQ,&m,sizeof(MESSAGE)-sizeof(long),getpid(),0) == -1)
     {
-      perror("(CADDIE) Erreur de msgrcv");
+      if(errno == EINTR)
+        continue;
+
+      perror("(Caddie) Erreur de msgrcv");
+      close(fdWpipe);
       exit(1);
     }
 
@@ -76,16 +74,69 @@ int main(int argc,char* argv[])
     {
       case LOGIN :    // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete LOGIN reçue de %d\n",getpid(),m.expediteur);
+                      pidClient = m.expediteur;
                       break;
 
       case LOGOUT :   // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete LOGOUT reçue de %d\n",getpid(),m.expediteur);
-                      mysql_close(connexion);
+                      close(fdWpipe);
                       exit(0);
                       break;
 
       case CONSULT :  // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete CONSULT reçue de %d\n",getpid(),m.expediteur);
+
+                      //consulter la bd avec ACES BD et le pipe
+                      m.expediteur = getpid();
+                      int ret;
+                      while((ret = write(fdWpipe, &m, sizeof(MESSAGE))) == -1)
+                      {
+                          if(errno == EINTR)
+                              continue;
+
+                          perror("(CADDIE) Erreur de write");
+                          close(fdWpipe);
+                          exit(1);
+                      }
+
+                      if(ret != sizeof(MESSAGE))
+                      {
+                          fprintf(stderr, "(CADDIE %d) Ecriture incomplete dans le pipe\n", getpid());
+                          close(fdWpipe);
+                          exit(1);
+                      }
+
+
+                      while(msgrcv(idQ,&reponse,sizeof(MESSAGE)-sizeof(long),getpid(),0) == -1)
+                      {
+                        if(errno == EINTR)
+                          continue;
+
+                        perror("(Caddie) Erreur de msgrcv");
+                        close(fdWpipe);
+                        exit(1);
+                      }
+                      
+
+                      //retourner les données avec msgsnd direct au client
+                      if(reponse.data1 != -1)
+                      {
+                        reponse.expediteur = getpid();
+                        reponse.type = pidClient;
+                        while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                        {
+                          if(errno == EINTR)
+                          {
+                            continue;
+                          }
+
+                          perror("Erreur de 'msgsnd' Caddie");
+                          close(fdWpipe);
+                          exit(1);
+                        }
+                        kill(pidClient, SIGUSR1);
+                      }
+                      
                       break;
 
       case ACHAT :    // TO DO
@@ -138,4 +189,11 @@ void handlerSIGALRM(int sig)
   // Envoi d'un Time Out au client (s'il existe toujours)
          
   exit(0);
+}
+
+
+void handlerSIGPIPE(int sig)
+{
+  fprintf(stderr, "Erreur : Acces BD plus en écoute sur le pipe\n");
+  exit(1);
 }

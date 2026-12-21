@@ -45,6 +45,11 @@ int main()
 
   // Creation du pipe
   // TO DO
+  if(pipe(fdPipe) == -1)
+  {
+    perror("Erreur de pipe");
+    exit(1);
+  }
 
   // Initialisation du tableau de connexions
   tab = (TAB_CONNEXIONS*) malloc(sizeof(TAB_CONNEXIONS)); 
@@ -83,6 +88,25 @@ int main()
 
   // Creation du processus AccesBD (étape 4)
   // TO DO
+  if((tab->pidAccesBD = fork()) < 0)
+  {
+    perror("Erreur de fork AccesBD");
+    exit(1);
+  }
+  else
+  {
+    if(tab->pidAccesBD == 0)
+    {
+      close(fdPipe[1]);
+      char descripteur[10];
+      sprintf(descripteur, "%d", fdPipe[0]);
+
+      execl("./AccesBD", "AccesBD", descripteur, NULL);
+      perror("Erreur execl AccesBD");
+      exit(1);
+    }
+  }
+  close(fdPipe[0]);
 
   MESSAGE m;
   MESSAGE reponse;
@@ -123,7 +147,7 @@ int main()
                         if(tab->connexions[i].pidFenetre == m.expediteur)
                         {
                           tab->connexions[i].pidFenetre = 0;
-                          i = 6;
+                          break;
                         }
                       }
                       break;
@@ -131,7 +155,6 @@ int main()
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
                       
                       verifLogin(&m, &reponse);
-
                       if(reponse.data1 == 1)
                       {
                         int i;
@@ -152,16 +175,35 @@ int main()
                         {
                           if(tab->connexions[i].pidCaddie == 0)
                           {
-                            execl("./Caddie", "Caddie", NULL);
+                            char descripteur[10];
+                            sprintf(descripteur, "%d", fdPipe[1]);
+                            execl("./Caddie", "Caddie", descripteur, NULL);
+
                             perror("Erreur execl Caddie");
                             exit(1);
                           }
+                          else
+                          {
+                            reponse.type = tab->connexions[i].pidCaddie;
+                            reponse.expediteur = m.expediteur;
+                            reponse.requete = LOGIN;
+                            while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                            {
+                              if(errno == EINTR)
+                              {
+                                continue;
+                              }
+
+                              perror("Erreur de 'msgsnd' Serveur");
+                              exit(1);
+                            }
+                          }
                         }
                       }
+
                       
                       reponse.type = m.expediteur;
                       reponse.expediteur = getpid();
-                      reponse.requete = LOGIN;
                       while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
                       {
                         if(errno == EINTR)
@@ -169,7 +211,7 @@ int main()
                           continue;
                         }
 
-                        perror("Erreur de 'msgsnd' Client");
+                        perror("Erreur de 'msgsnd' Serveur");
                         exit(1);
                       }
 
@@ -226,6 +268,28 @@ int main()
 
       case CONSULT :  // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete CONSULT reçue de %d\n",getpid(),m.expediteur);
+
+                      for(int i = 0; i<6; i++)
+                      {
+                        if(tab->connexions[i].pidFenetre == m.expediteur)
+                        {
+                          m.type = tab->connexions[i].pidCaddie;
+                          while(msgsnd(idQ, &m, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+                          {
+                            if(errno == EINTR)
+                            {
+                              perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+                            }
+                            else
+                            {
+                              exit(1);
+                            }
+                          }
+
+                          fprintf(stderr, "(SERVEUR %d) Requete CONSULT envoyé a %d\n", getpid(), m.type);
+                          i = 6;
+                        }
+                      }
                       break;
 
       case ACHAT :    // TO DO
@@ -347,26 +411,58 @@ int isClientConnect(int pidC){
 
 void handlerSIGINT(int)
 {
-  pid_t pid;
+  int pid;
+  sigset_t mask;
+  sigemptyset(&mask);
+  sigaddset(&mask, SIGCHLD);
+  sigprocmask(SIG_BLOCK, &mask, NULL);
 
-  kill(tab->pidPublicite, SIGINT);
-
-  for(int i = 0; i < 1; i++)// 1 a modifier en fonction du nbr de fork
+  for(int i = 0; i<6; i++)
   {
-    while((pid = wait(NULL)) == -1)
+    if(tab->connexions[i].pidCaddie != 0)
     {
-      if(errno == EINTR)
+      kill(tab->connexions[i].pidCaddie, SIGTERM);
+      while((pid = wait(NULL)) == -1)
       {
-        continue;
-      }
+        if(errno == EINTR)
+        {
+          continue;
+        }
 
-      perror("(handlerSIGINT) Erreur de wait !");
-      break;
+        perror("(handlerSIGINT) Erreur de wait !");
+        break;
+      }
+      fprintf(stderr, "Fermeture Processus caddie %d\n", tab->connexions[i].pidCaddie);
+    }
+  }
+  close(fdPipe[1]);
+
+
+  while((pid = wait(NULL)) == -1)
+  {
+    if(errno == EINTR)
+    {
+      continue;
     }
 
-    if(pid != -1)
-      printf("Processus fils %d terminé.\n", pid);
+    perror("(handlerSIGINT) Erreur de wait !");
+    break;
+  } //att AccesBD
+
+
+  kill(tab->pidPublicite, SIGTERM);
+  while((pid = wait(NULL)) == -1)
+  {
+    if(errno == EINTR)
+    {
+      continue;
+    }
+
+    perror("(handlerSIGINT) Erreur de wait !");
+    break;
   }
+  fprintf(stderr,"Fermeture Processus Publicite\n");
+
 
   if(shmctl(idShm, IPC_RMID, NULL) == -1)
   {
@@ -386,7 +482,7 @@ void handlerSIGINT(int)
 
 
 void handlerSIGCHLD(int sig){
-  pid_t pid;
+  int pid;
 
   
   while((pid = wait(NULL)) == -1)

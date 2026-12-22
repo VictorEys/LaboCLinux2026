@@ -78,7 +78,7 @@ int main(int argc,char* argv[])
                     {
                       fprintf(stderr,"(ACCESBD %d) Requete CONSULT reçue de %d\n",getpid(),m.expediteur);
                       // Acces BD
-                      char requeteSQL[256];
+                      char requeteSQL[250];
 
                       sprintf(requeteSQL,
                               "SELECT id, intitule, prix, stock, image "
@@ -140,12 +140,79 @@ int main(int argc,char* argv[])
                       break;
                     }
 
-      case ACHAT :    // TO DO
+      case ACHAT :    
+                    {// TO DO
                       fprintf(stderr,"(ACCESBD %d) Requete ACHAT reçue de %d\n",getpid(),m.expediteur);
                       // Acces BD
+                      char requeteSQL[250];
+                      sprintf(requeteSQL,
+                              "SELECT id, intitule, prix, stock, image "
+                              "FROM UNIX_FINAL WHERE id = %d", m.data1);
+
+                      if(mysql_query(connexion, requeteSQL) != 0)
+                      {
+                        fprintf(stderr, "Erreur SQL : %s\n", mysql_error(connexion));
+                        close(fdRpipe);
+                        mysql_close(connexion);
+                        exit(1);
+                      }
+
+                      MYSQL_RES *resultat = mysql_store_result(connexion);
+
+                      MYSQL_ROW ligne = mysql_fetch_row(resultat);
+                      if(ligne == NULL)
+                      {
+                        fprintf(stderr, "Article Inexistant");
+                        strcpy(m.data3, "0");
+                        mysql_free_result(resultat);
+                      }
+                      else
+                      {
+                        if(atoi(ligne[3]) >= atoi(m.data2))
+                        {
+                          sprintf(requeteSQL, "UPDATE UNIX_FINAL SET stock = stock - %d WHERE id = %d", atoi(m.data2), m.data1);
+
+                          if(mysql_query(connexion, requeteSQL) != 0)
+                          {
+                            fprintf(stderr, "(ACCES BD) Erreur UPDATE");
+                            mysql_free_result(resultat);
+                            close(fdRpipe);
+                            mysql_close(connexion);
+                            exit(1);
+                          }
+
+                          strcpy(m.data3, m.data2);
+                        }
+                        else
+                        {
+                          strcpy(m.data3, "0");
+                        }
+
+                        strcpy(m.data2, ligne[1]);
+                        strcpy(m.data4, ligne[4]);
+                        m.data5 = atof(ligne[2]);
+                      }
+                      mysql_free_result(resultat);
 
                       // Finalisation et envoi de la reponse
+
+                      m.type = m.expediteur;
+                      m.expediteur = getpid();
+                      while(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                      {
+                        if(errno == EINTR)
+                        {
+                          continue;
+                        }
+
+                        perror("Erreur de 'msgsnd' ACCESBD");
+                        close(fdRpipe);
+                        mysql_close(connexion);
+                        exit(1);
+                      }
+
                       break;
+                    }
 
       case CANCEL :   // TO DO
                       fprintf(stderr,"(ACCESBD %d) Requete CANCEL reçue de %d\n",getpid(),m.expediteur);

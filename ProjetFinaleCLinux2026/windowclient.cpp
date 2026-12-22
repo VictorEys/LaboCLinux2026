@@ -454,6 +454,8 @@ void WindowClient::on_pushButtonSuivant_clicked()
     if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
     {
         perror("(Client) Erreur de msgsnd");
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
     }
 }
 
@@ -470,6 +472,8 @@ void WindowClient::on_pushButtonPrecedent_clicked()
     if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
     {
         perror("(Client) Erreur de msgsnd");
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
     }
 }
 
@@ -478,6 +482,18 @@ void WindowClient::on_pushButtonAcheter_clicked()
 {
     // TO DO (étape 5)
     // Envoi d'une requete ACHAT au serveur
+    MESSAGE m;
+    m.type = 1;
+    m.expediteur = getpid();
+    m.requete = ACHAT;
+    m.data1 = articleEnCours.id;
+    sprintf(m.data2, "%d", w->getQuantite());
+    if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        perror("Erreur de 'msgsnd' Client");
+        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        return;
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -590,6 +606,22 @@ void handlerSIGUSR1(int sig)
                     break;
 
         case ACHAT : // TO DO (étape 5)
+                    if(atoi(m.data3) != 0)
+                    {
+                        articleEnCours.stock -= atoi(m.data3);
+
+                        w->setArticle(articleEnCours.intitule, articleEnCours.prix, articleEnCours.stock, articleEnCours.image);
+
+                        char message[150];
+
+                        snprintf(message, sizeof(message), "%s unité(s) de %s achetées avec succès", m.data3, articleEnCours.intitule);
+                        w->dialogueMessage("Achat", message);
+                    }
+                    else
+                    {
+                        w->dialogueErreur("Achat", "Stock insuffisant !");
+                    }
+
                     break;
 
          case CADDIE : // TO DO (étape 5)

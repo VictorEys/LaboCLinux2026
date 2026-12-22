@@ -300,13 +300,34 @@ int main()
                           }
 
                           fprintf(stderr, "(SERVEUR %d) Requete CONSULT envoyé a %d\n", getpid(), m.type);
-                          i = 6;
+                          break;
                         }
                       }
                       break;
 
       case ACHAT :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete ACHAT reçue de %d\n",getpid(),m.expediteur);
+                      for(int i = 0; i<6; i++)
+                      {
+                        if(tab->connexions[i].pidFenetre == m.expediteur)
+                        {
+                          m.type = tab->connexions[i].pidCaddie;
+                          while(msgsnd(idQ, &m, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+                          {
+                            if(errno == EINTR)
+                            {
+                              perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+                            }
+                            else
+                            {
+                              exit(1);
+                            }
+                          }
+
+                          fprintf(stderr, "(SERVEUR %d) Requete CONSULT envoyé a %d\n", getpid(), m.type);
+                          break;
+                        }
+                      }
                       break;
 
       case CADDIE :   // TO DO

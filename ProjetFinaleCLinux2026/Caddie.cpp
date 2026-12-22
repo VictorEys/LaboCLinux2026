@@ -23,6 +23,8 @@ int nbArticles = 0;
 int fdWpipe;
 int pidClient;
 
+void requeteACCESBD(MESSAGE *m, MESSAGE* reponse);
+
 void handlerSIGALRM(int sig);
 void handlerSIGPIPE(int sig);
 
@@ -86,68 +88,14 @@ int main(int argc,char* argv[])
       case CONSULT :  // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete CONSULT reçue de %d\n",getpid(),m.expediteur);
 
-                      //consulter la bd avec ACES BD et le pipe
-                      m.expediteur = getpid();
-                      int ret;
-                      while((ret = write(fdWpipe, &m, sizeof(MESSAGE))) == -1)
-                      {
-                          if(errno == EINTR)
-                              continue;
-
-                          perror("(CADDIE) Erreur de write");
-                          close(fdWpipe);
-                          exit(1);
-                      }
-
-                      if(ret != sizeof(MESSAGE))
-                      {
-                          fprintf(stderr, "(CADDIE %d) Ecriture incomplete dans le pipe\n", getpid());
-                          close(fdWpipe);
-                          exit(1);
-                      }
-
-
-
-                      while(msgrcv(idQ,&reponse,sizeof(MESSAGE)-sizeof(long),getpid(),0) == -1)
-                      {
-                        if(errno == EINTR)
-                          continue;
-
-                        perror("(Caddie) Erreur de msgrcv");
-                        close(fdWpipe);
-                        exit(1);
-                      }
-                      
-
-                      //retourner les données avec msgsnd direct au client
-                      if(reponse.data1 != -1)
-                      {
-                        reponse.expediteur = getpid();
-                        reponse.type = pidClient;
-                        while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
-                        {
-                          if(errno == EINTR)
-                          {
-                            continue;
-                          }
-
-                          perror("Erreur de 'msgsnd' Caddie");
-                          close(fdWpipe);
-                          exit(1);
-                        }
-                        kill(pidClient, SIGUSR1);
-                      }
+                      requeteACCESBD(&m, &reponse);
                       
                       break;
 
       case ACHAT :    // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete ACHAT reçue de %d\n",getpid(),m.expediteur);
 
-                      // on transfert la requete à AccesBD
-                      
-                      // on attend la réponse venant de AccesBD
-                        
-                      // Envoi de la reponse au client
+                      requeteACCESBD(&m, &reponse);
 
                       break;
 
@@ -180,6 +128,62 @@ int main(int argc,char* argv[])
   }
 }
 
+
+void requeteACCESBD(MESSAGE *m, MESSAGE* reponse)
+{
+  m->expediteur = getpid();
+  int ret;
+  while((ret = write(fdWpipe, m, sizeof(MESSAGE))) == -1)
+  {
+      if(errno == EINTR)
+          continue;
+
+      perror("(CADDIE) Erreur de write");
+      close(fdWpipe);
+      exit(1);
+  }
+
+  if(ret != sizeof(MESSAGE))
+  {
+      fprintf(stderr, "(CADDIE %d) Ecriture incomplete dans le pipe\n", getpid());
+      close(fdWpipe);
+      exit(1);
+  }
+
+
+
+  while(msgrcv(idQ,reponse,sizeof(MESSAGE)-sizeof(long),getpid(),0) == -1)
+  {
+    if(errno == EINTR)
+      continue;
+
+    perror("(Caddie) Erreur de msgrcv");
+    close(fdWpipe);
+    exit(1);
+  }
+  
+
+  //retourner les données avec msgsnd direct au client
+  if(reponse->data1 != -1)
+  {
+    reponse->expediteur = getpid();
+    reponse->type = pidClient;
+    while(msgsnd(idQ, reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+      if(errno == EINTR)
+      {
+        continue;
+      }
+
+      perror("Erreur de 'msgsnd' Caddie");
+      close(fdWpipe);
+      exit(1);
+    }
+    kill(pidClient, SIGUSR1);
+  }
+}
+
+
 void handlerSIGALRM(int sig)
 {
   fprintf(stderr,"(CADDIE %d) Time Out !!!\n",getpid());
@@ -198,3 +202,4 @@ void handlerSIGPIPE(int sig)
   fprintf(stderr, "Erreur : Acces BD plus en écoute sur le pipe\n");
   exit(1);
 }
+

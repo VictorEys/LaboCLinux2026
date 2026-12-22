@@ -89,6 +89,25 @@ int main(int argc,char* argv[])
                       fprintf(stderr,"(CADDIE %d) Requete CONSULT reçue de %d\n",getpid(),m.expediteur);
 
                       requeteACCESBD(&m, &reponse);
+
+                      //retourner les données avec msgsnd direct au client
+                      if(reponse.data1 != -1)
+                      {
+                        reponse.expediteur = getpid();
+                        reponse.type = pidClient;
+                        while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                        {
+                          if(errno == EINTR)
+                          {
+                            continue;
+                          }
+
+                          perror("Erreur de 'msgsnd' Caddie");
+                          close(fdWpipe);
+                          exit(1);
+                        }
+                        kill(pidClient, SIGUSR1);
+                      }
                       
                       break;
 
@@ -97,10 +116,62 @@ int main(int argc,char* argv[])
 
                       requeteACCESBD(&m, &reponse);
 
+                      if(atoi(reponse.data3) != 0)
+                      {
+                        articles[nbArticles].id = reponse.data1;
+                        strcpy(articles[nbArticles].intitule, reponse.data2);
+                        articles[nbArticles].prix = reponse.data5;
+                        articles[nbArticles].stock = atoi(reponse.data3);
+                        strcpy(articles[nbArticles].image, reponse.data4);
+
+                        nbArticles++;
+                      }
+
+                      //retourner les données avec msgsnd direct au client
+                      reponse.expediteur = getpid();
+                      reponse.type = pidClient;
+                      while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                      {
+                        if(errno == EINTR)
+                        {
+                          continue;
+                        }
+
+                        perror("Erreur de 'msgsnd' Caddie");
+                        close(fdWpipe);
+                        exit(1);
+                      }
+                      kill(pidClient, SIGUSR1);
+
                       break;
 
       case CADDIE :   // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete CADDIE reçue de %d\n",getpid(),m.expediteur);
+
+                      reponse.expediteur = getpid();
+                      reponse.type = pidClient;
+                      reponse.requete = CADDIE;
+
+                      for(int i = 0; i < nbArticles; i++)
+                      {
+                        reponse.data1 = articles[i].stock;
+                        strcpy(reponse.data2, articles[i].intitule);
+                        reponse.data5 = articles[i].prix;
+
+                        while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+                        {
+                          if(errno == EINTR)
+                          {
+                            continue;
+                          }
+
+                          perror("Erreur de 'msgsnd' Caddie");
+                          close(fdWpipe);
+                          exit(1);
+                        }
+                        kill(pidClient, SIGUSR1);
+                      }
+
                       break;
 
       case CANCEL :   // TO DO
@@ -160,26 +231,6 @@ void requeteACCESBD(MESSAGE *m, MESSAGE* reponse)
     perror("(Caddie) Erreur de msgrcv");
     close(fdWpipe);
     exit(1);
-  }
-  
-
-  //retourner les données avec msgsnd direct au client
-  if(reponse->data1 != -1)
-  {
-    reponse->expediteur = getpid();
-    reponse->type = pidClient;
-    while(msgsnd(idQ, reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
-    {
-      if(errno == EINTR)
-      {
-        continue;
-      }
-
-      perror("Erreur de 'msgsnd' Caddie");
-      close(fdWpipe);
-      exit(1);
-    }
-    kill(pidClient, SIGUSR1);
   }
 }
 

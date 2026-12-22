@@ -616,6 +616,26 @@ void handlerSIGUSR1(int sig)
 
                         snprintf(message, sizeof(message), "%s unité(s) de %s achetées avec succès", m.data3, articleEnCours.intitule);
                         w->dialogueMessage("Achat", message);
+
+                        w->videTablePanier();
+                        totalCaddie = 0;
+
+                        mRequete.type = 1;
+                        mRequete.expediteur = getpid();
+                        mRequete.requete = CADDIE;
+                        while(msgsnd(idQ, &mRequete, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+                        {
+                            if(errno == EINTR)
+                            {
+                                perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+                            }
+                            else
+                            {
+                                exit(1);
+                            }
+                        }
+
+                        
                     }
                     else
                     {
@@ -625,6 +645,13 @@ void handlerSIGUSR1(int sig)
                     break;
 
          case CADDIE : // TO DO (étape 5)
+
+                    w->ajouteArticleTablePanier(m.data2, m.data5, m.data1);
+
+                    totalCaddie += (m.data5 * m.data1);
+                    w->setTotal(totalCaddie);
+                    fprintf(stderr, "cadie dans client #########");
+
                     break;
 
          case TIME_OUT : // TO DO (étape 6)

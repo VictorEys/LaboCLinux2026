@@ -22,6 +22,7 @@ TAB_CONNEXIONS *tab;
 void afficheTab();
 void verifLogin(MESSAGE* mRecu, MESSAGE* mRep);
 int isClientConnect(int pidC);
+int requeteCaddie(MESSAGE* m);
 
 void handlerSIGINT(int sig);
 void handlerSIGCHLD(int sig);
@@ -244,28 +245,9 @@ int main()
 
       case LOGOUT :   // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGOUT reçue de %d\n",getpid(),m.expediteur);
-                      for(int i = 0; i < 6; i++)
-                      {
-                        if(tab->connexions[i].pidFenetre == m.expediteur)
-                        {
-                          m.type = tab->connexions[i].pidCaddie;
-                          while(msgsnd(idQ, &m, sizeof(MESSAGE)- sizeof(long), 0) == -1)
-                          {
-                            if(errno == EINTR)
-                            {
-                              perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
-                            }
-                            else
-                            {
-                              exit(1);
-                            }
-                          }
+                      
+                      strcpy(tab->connexions[requeteCaddie(&m)].nom, "");
 
-                          strcpy(tab->connexions[i].nom, "");
-
-                          break;
-                        }
-                      }
                       break;
 
       case UPDATE_PUB :  // TO DO
@@ -282,56 +264,22 @@ int main()
       case CONSULT :  // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete CONSULT reçue de %d\n",getpid(),m.expediteur);
 
-                      for(int i = 0; i<6; i++)
-                      {
-                        if(tab->connexions[i].pidFenetre == m.expediteur)
-                        {
-                          m.type = tab->connexions[i].pidCaddie;
-                          while(msgsnd(idQ, &m, sizeof(MESSAGE)- sizeof(long), 0) == -1)
-                          {
-                            if(errno == EINTR)
-                            {
-                              perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
-                            }
-                            else
-                            {
-                              exit(1);
-                            }
-                          }
+                      requeteCaddie(&m);
 
-                          fprintf(stderr, "(SERVEUR %d) Requete CONSULT envoyé a %d\n", getpid(), m.type);
-                          break;
-                        }
-                      }
                       break;
 
       case ACHAT :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete ACHAT reçue de %d\n",getpid(),m.expediteur);
-                      for(int i = 0; i<6; i++)
-                      {
-                        if(tab->connexions[i].pidFenetre == m.expediteur)
-                        {
-                          m.type = tab->connexions[i].pidCaddie;
-                          while(msgsnd(idQ, &m, sizeof(MESSAGE)- sizeof(long), 0) == -1)
-                          {
-                            if(errno == EINTR)
-                            {
-                              perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
-                            }
-                            else
-                            {
-                              exit(1);
-                            }
-                          }
+                      
+                      requeteCaddie(&m);
 
-                          fprintf(stderr, "(SERVEUR %d) Requete CONSULT envoyé a %d\n", getpid(), m.type);
-                          break;
-                        }
-                      }
                       break;
 
       case CADDIE :   // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete CADDIE reçue de %d\n",getpid(),m.expediteur);
+
+                      requeteCaddie(&m);
+
                       break;
 
       case CANCEL :   // TO DO
@@ -440,6 +388,35 @@ int isClientConnect(int pidC){
   }
 
   return -1;
+}
+
+
+int requeteCaddie(MESSAGE* m)
+{
+  int i;
+  for(i = 0; i<6; i++)
+  {
+    if(tab->connexions[i].pidFenetre == m->expediteur)
+    {
+      m->type = tab->connexions[i].pidCaddie;
+      while(msgsnd(idQ, m, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+      {
+        if(errno == EINTR)
+        {
+          perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+        }
+        else
+        {
+          exit(1);
+        }
+      }
+
+      fprintf(stderr, "(SERVEUR %d) Requete CONSULT envoyé a %d\n", getpid(), m->type);
+      break;
+    }
+  }
+
+  return i;
 }
 
 

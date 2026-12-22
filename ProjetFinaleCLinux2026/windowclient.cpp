@@ -535,7 +535,6 @@ void WindowClient::on_pushButtonPayer_clicked()
 void handlerSIGUSR1(int sig)
 {
     MESSAGE m, mRequete;
-    char messageReussite[100] = "";
   
     if (msgrcv(idQ,&m,sizeof(MESSAGE)-sizeof(long),getpid(),0) != -1)  // !!! a modifier en temps voulu !!!
     {
@@ -551,6 +550,9 @@ void handlerSIGUSR1(int sig)
                     {
                         if(m.data1 == 1){
                             
+                            logged = true;
+                            w->loginOK();
+                            w->dialogueMessage("Login Validé", m.data4); 
 
                             mRequete.type = 1;
                             mRequete.expediteur = getpid();
@@ -567,10 +569,6 @@ void handlerSIGUSR1(int sig)
                                     exit(1);
                                 }
                             }
-
-                            
-                            strcpy(messageReussite, m.data4);
-                            w->loginOK();
                         }
                         else
                         {
@@ -588,11 +586,6 @@ void handlerSIGUSR1(int sig)
                     articleEnCours.stock = atoi(m.data3);
                     strcpy(articleEnCours.image, m.data4);
                     w->setArticle(articleEnCours.intitule, articleEnCours.prix, articleEnCours.stock, articleEnCours.image);
-                    if(logged == false)
-                    {
-                       logged = true;
-                        w->dialogueMessage("Login Validé", messageReussite); 
-                    } // je le faisait dans login avant mais erreur de qt -> premiere image etait dans sa propre interface et pas au bonne endroit
 
                     break;
 

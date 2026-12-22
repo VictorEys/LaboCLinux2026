@@ -107,6 +107,7 @@ int main(int argc,char* argv[])
                       }
 
 
+
                       while(msgrcv(idQ,&reponse,sizeof(MESSAGE)-sizeof(long),getpid(),0) == -1)
                       {
                         if(errno == EINTR)

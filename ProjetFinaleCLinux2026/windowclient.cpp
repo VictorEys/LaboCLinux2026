@@ -351,13 +351,17 @@ void WindowClient::closeEvent(QCloseEvent *event)
     MESSAGE mDeconnec;
     mDeconnec.type = 1;
     mDeconnec.expediteur = getpid();
-    mDeconnec.requete = LOGOUT;
 
-    if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
+    if(logged == true)
     {
-        perror("Erreur de 'msgsnd' Client");
-        dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        mDeconnec.requete = LOGOUT;
+        if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
+        {
+            perror("Erreur de 'msgsnd' Client");
+            dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+        }
     }
+        
 
     mDeconnec.requete = DECONNECT;
     if(msgsnd(idQ, &mDeconnec, sizeof(MESSAGE)-sizeof(long), 0) == -1)
@@ -432,7 +436,7 @@ void WindowClient::on_pushButtonLogout_clicked()
         dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
         return;
     }
-
+    logged = false;
     w->logoutOK();
     dialogueMessage("Logout", "Vous avez été délogué.");
 }
@@ -531,6 +535,7 @@ void WindowClient::on_pushButtonPayer_clicked()
 void handlerSIGUSR1(int sig)
 {
     MESSAGE m, mRequete;
+    char messageReussite[100] = "";
   
     if (msgrcv(idQ,&m,sizeof(MESSAGE)-sizeof(long),getpid(),0) != -1)  // !!! a modifier en temps voulu !!!
     {
@@ -545,7 +550,7 @@ void handlerSIGUSR1(int sig)
                     else 
                     {
                         if(m.data1 == 1){
-                            logged = true;
+                            
 
                             mRequete.type = 1;
                             mRequete.expediteur = getpid();
@@ -563,8 +568,9 @@ void handlerSIGUSR1(int sig)
                                 }
                             }
 
+                            
+                            strcpy(messageReussite, m.data4);
                             w->loginOK();
-                            w->dialogueMessage("Login Validé", m.data4);
                         }
                         else
                         {
@@ -576,12 +582,18 @@ void handlerSIGUSR1(int sig)
                     break;
 
         case CONSULT : // TO DO (étape 3)
-            articleEnCours.id = m.data1;
-            strcpy(articleEnCours.intitule, m.data2);
-            articleEnCours.prix = m.data5;
-            articleEnCours.stock = atoi(m.data3);
-            strcpy(articleEnCours.image, m.data4);
-            w->setArticle(articleEnCours.intitule, articleEnCours.prix, articleEnCours.stock, articleEnCours.image);
+                    articleEnCours.id = m.data1;
+                    strcpy(articleEnCours.intitule, m.data2);
+                    articleEnCours.prix = m.data5;
+                    articleEnCours.stock = atoi(m.data3);
+                    strcpy(articleEnCours.image, m.data4);
+                    w->setArticle(articleEnCours.intitule, articleEnCours.prix, articleEnCours.stock, articleEnCours.image);
+                    if(logged == false)
+                    {
+                       logged = true;
+                        w->dialogueMessage("Login Validé", messageReussite); 
+                    } // je le faisait dans login avant mais erreur de qt -> premiere image etait dans sa propre interface et pas au bonne endroit
+
                     break;
 
         case ACHAT : // TO DO (étape 5)

@@ -646,11 +646,21 @@ void handlerSIGUSR1(int sig)
 
          case CADDIE : // TO DO (étape 5)
 
-                    w->ajouteArticleTablePanier(m.data2, m.data5, m.data1);
+                    do
+                    {
+                        if(m.requete == CADDIE)
+                        {
+                           w->ajouteArticleTablePanier(m.data2, m.data5, m.data1);
 
-                    totalCaddie += (m.data5 * m.data1);
-                    w->setTotal(totalCaddie);
-                    fprintf(stderr, "cadie dans client #########");
+                            totalCaddie += (m.data5 * m.data1);
+                            w->setTotal(totalCaddie); 
+                        }
+                        
+
+                    } while(msgrcv(idQ, &m, sizeof(MESSAGE) - sizeof(long), getpid(), IPC_NOWAIT) != -1);
+
+                    if(errno != ENOMSG)
+                        perror("(Client) Erreur de msgrcv CADDIE");
 
                     break;
 

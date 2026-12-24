@@ -437,7 +437,7 @@ void WindowClient::on_pushButtonLogout_clicked()
         return;
     }
     logged = false;
-    w->logoutOK();
+    logoutOK();
     dialogueMessage("Logout", "Vous avez été délogué.");
 }
 
@@ -487,7 +487,7 @@ void WindowClient::on_pushButtonAcheter_clicked()
     m.expediteur = getpid();
     m.requete = ACHAT;
     m.data1 = articleEnCours.id;
-    sprintf(m.data2, "%d", w->getQuantite());
+    sprintf(m.data2, "%d", getQuantite());
     if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
     {
         perror("Erreur de 'msgsnd' Client");
@@ -501,13 +501,67 @@ void WindowClient::on_pushButtonSupprimer_clicked()
 {
     // TO DO (étape 6)
     // Envoi d'une requete CANCEL au serveur
+    MESSAGE m;
 
-    // Mise à jour du caddie
-    w->videTablePanier();
-    totalCaddie = 0.0;
-    w->setTotal(-1.0);
+    int indiceArticle = getIndiceArticleSelectionne();
 
-    // Envoi requete CADDIE au serveur
+    if(indiceArticle == -1)
+    {
+        dialogueErreur("Erreur delete.", "Aucun article n'a été sélectionné pour la suppression.");
+    }
+    else
+    {
+        m.type = 1;
+        m.requete = CANCEL;
+        m.expediteur = getpid();
+        m.data1 = indiceArticle;
+        if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+        {
+            if(errno == EINTR)
+            {
+                perror("Erreur de 'msgsnd' Client");
+                dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+                return;
+            }
+            exit(1);
+        }
+
+
+        // Mise à jour du caddie
+        videTablePanier();
+        totalCaddie = 0.0;
+        setTotal(-1.0);
+
+        // Envoi requete CADDIE au serveur
+
+        m.requete = CADDIE;
+        while(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+        {
+            if(errno == EINTR)
+            {
+                continue;
+            }
+
+            perror("Erreur de 'msgsnd' Client");
+            dialogueErreur("Erreur fatale de communication", "Impossible de communiquer avec le serveur.");
+            exit(1);
+        }
+
+        /*m.requete = CONSULT;
+        m.data1 = articleEnCours.id;
+        while(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+        {
+            if(errno == EINTR)
+            {
+                continue;
+            }
+
+            perror("Erreur de 'msgsnd' Client");
+            dialogueErreur("Erreur fatale de communication", "Impossible de communiquer avec le serveur.");
+            exit(1);
+        }*/
+
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////

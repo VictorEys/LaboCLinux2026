@@ -24,6 +24,7 @@ int fdWpipe;
 int pidClient;
 
 void requeteACCESBD(MESSAGE *m, MESSAGE* reponse);
+void requeteACCESBDSansRep(MESSAGE *m);
 
 void handlerSIGALRM(int sig);
 void handlerSIGPIPE(int sig);
@@ -175,12 +176,28 @@ int main(int argc,char* argv[])
                       break;
 
       case CANCEL :   // TO DO
+                    {
                       fprintf(stderr,"(CADDIE %d) Requete CANCEL reçue de %d\n",getpid(),m.expediteur);
 
                       // on transmet la requete à AccesBD
+                      int indice = m.data1;
+                      sprintf(m.data2, "%d", articles[indice].stock);
+                      m.data1 = articles[indice].id;
+
+                      requeteACCESBDSansRep(&m);
 
                       // Suppression de l'aricle du panier
+
+                      
+                      for(int i = indice; i<nbArticles - 1; i++)
+                      {
+                        articles[i] = articles[i+1];
+                      }
+                      
+                      nbArticles--;
+
                       break;
+                    }
 
       case CANCEL_ALL : // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete CANCEL_ALL reçue de %d\n",getpid(),m.expediteur);
@@ -231,6 +248,29 @@ void requeteACCESBD(MESSAGE *m, MESSAGE* reponse)
     perror("(Caddie) Erreur de msgrcv");
     close(fdWpipe);
     exit(1);
+  }
+}
+
+
+void requeteACCESBDSansRep(MESSAGE *m)
+{
+  m->expediteur = getpid();
+  int ret;
+  while((ret = write(fdWpipe, m, sizeof(MESSAGE))) == -1)
+  {
+      if(errno == EINTR)
+          continue;
+
+      perror("(CADDIE) Erreur de write");
+      close(fdWpipe);
+      exit(1);
+  }
+
+  if(ret != sizeof(MESSAGE))
+  {
+      fprintf(stderr, "(CADDIE %d) Ecriture incomplete dans le pipe\n", getpid());
+      close(fdWpipe);
+      exit(1);
   }
 }
 

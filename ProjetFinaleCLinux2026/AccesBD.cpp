@@ -158,6 +158,13 @@ int main(int argc,char* argv[])
                       }
 
                       MYSQL_RES *resultat = mysql_store_result(connexion);
+                      if(resultat == NULL)
+                      {
+                          fprintf(stderr, "Erreur mysql_store_result : %s\n", mysql_error(connexion));
+                          close(fdRpipe);
+                          mysql_close(connexion);
+                          exit(1);
+                      }
 
                       MYSQL_ROW ligne = mysql_fetch_row(resultat);
                       if(ligne == NULL)
@@ -214,12 +221,25 @@ int main(int argc,char* argv[])
                       break;
                     }
 
-      case CANCEL :   // TO DO
+      case CANCEL :   
+                    {
+                      // TO DO
                       fprintf(stderr,"(ACCESBD %d) Requete CANCEL reçue de %d\n",getpid(),m.expediteur);
-                      // Acces BD
 
+                      // Acces BD
+                      char requeteSQL[250];
+                      
+                      sprintf(requeteSQL, "UPDATE UNIX_FINAL SET stock = stock + %d WHERE id = %d", atoi(m.data2), m.data1);
+                      if(mysql_query(connexion, requeteSQL) != 0)
+                      {
+                        fprintf(stderr, "(ACCES BD) Erreur UPDATE");
+                        close(fdRpipe);
+                        mysql_close(connexion);
+                        exit(1);
+                      }
                       // Mise à jour du stock en BD
                       break;
+                    }
 
     }
   }

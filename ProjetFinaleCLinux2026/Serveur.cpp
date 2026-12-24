@@ -156,6 +156,7 @@ int main()
       case LOGIN :    // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGIN reçue de %d : --%d--%s--%s--\n",getpid(),m.expediteur,m.data1,m.data2,m.data3);
                       
+                      reponse.requete = LOGIN;
                       verifLogin(&m, &reponse);
                       if(reponse.data1 == 1)
                       {
@@ -171,7 +172,7 @@ int main()
                           perror("Erreur de fork caddie");
                           strcpy(tab->connexions[i].nom, "");
                           reponse.data1 = 0;
-                          strcpy(reponse.data4, "Erreur de creation du cadie. Login Echoué!");
+                          strcpy(reponse.data4, "Erreur de creation du caddie. Login Echoué!");
                         }
                         else
                         {
@@ -188,7 +189,6 @@ int main()
                           {
                             reponse.type = tab->connexions[i].pidCaddie;
                             reponse.expediteur = m.expediteur;
-                            reponse.requete = LOGIN;
                             while(msgsnd(idQ, &reponse, sizeof(MESSAGE) - sizeof(long), 0) == -1)
                             {
                               if(errno == EINTR)
@@ -284,6 +284,9 @@ int main()
 
       case CANCEL :   // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete CANCEL reçue de %d\n",getpid(),m.expediteur);
+
+                      requeteCaddie(&m);
+                      
                       break;
 
       case CANCEL_ALL : // TO DO

@@ -57,20 +57,7 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
     }
     fprintf(stderr, "Connexion établie.\n");
 
-    mConnec.type = 1;
-    mConnec.expediteur = getpid();
-    mConnec.requete = CONNECT;
-    while(msgsnd(idQ, &mConnec, sizeof(MESSAGE)- sizeof(long), 0) == -1)
-    {
-        if(errno == EINTR)
-        {
-            perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
-        }
-        else
-        {
-            exit(1);
-        }
-    }
+    
 
     // Recuperation de l'identifiant de la mémoire partagée
     fprintf(stderr,"(CLIENT %d) Recuperation de l'id de la mémoire partagée\n",getpid());
@@ -98,10 +85,20 @@ WindowClient::WindowClient(QWidget *parent) : QMainWindow(parent), ui(new Ui::Wi
     // Envoi d'une requete de connexion au serveur
     // TO DO
 
-    // Exemples à supprimer
-    setPublicite("Promotions sur les concombres !!!");
-    setArticle("pommes",5.53,18,"pommes.jpg");
-    ajouteArticleTablePanier("cerises",8.96,2);
+    mConnec.type = 1;
+    mConnec.expediteur = getpid();
+    mConnec.requete = CONNECT;
+    while(msgsnd(idQ, &mConnec, sizeof(MESSAGE)- sizeof(long), 0) == -1)
+    {
+        if(errno == EINTR)
+        {
+            perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+        }
+        else
+        {
+            exit(1);
+        }
+    }
 }
 
 WindowClient::~WindowClient()
@@ -547,20 +544,6 @@ void WindowClient::on_pushButtonSupprimer_clicked()
             exit(1);
         }
 
-        /*m.requete = CONSULT;
-        m.data1 = articleEnCours.id;
-        while(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
-        {
-            if(errno == EINTR)
-            {
-                continue;
-            }
-
-            perror("Erreur de 'msgsnd' Client");
-            dialogueErreur("Erreur fatale de communication", "Impossible de communiquer avec le serveur.");
-            exit(1);
-        }*/
-
     }
 }
 
@@ -569,13 +552,26 @@ void WindowClient::on_pushButtonViderPanier_clicked()
 {
     // TO DO (étape 6)
     // Envoi d'une requete CANCEL_ALL au serveur
+    MESSAGE m;
+
+    m.type = 1;
+    m.requete = CANCEL_ALL;
+    m.expediteur = getpid();
+    if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        if(errno == EINTR)
+        {
+            perror("Erreur de 'msgsnd' Client");
+            dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+            return;
+        }
+        exit(1);
+    }
 
     // Mise à jour du caddie
     w->videTablePanier();
     totalCaddie = 0.0;
     w->setTotal(-1.0);
-
-    // Envoi requete CADDIE au serveur
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -587,6 +583,22 @@ void WindowClient::on_pushButtonPayer_clicked()
     char tmp[100];
     sprintf(tmp,"Merci pour votre paiement de %.2f ! Votre commande sera livrée tout prochainement.",totalCaddie);
     dialogueMessage("Payer...",tmp);
+
+    MESSAGE m;
+
+    m.type = 1;
+    m.requete = PAYER;
+    m.expediteur = getpid();
+    if(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+        if(errno == EINTR)
+        {
+            perror("Erreur de 'msgsnd' Client");
+            dialogueErreur("Erreur de communication", "Impossible de communiquer avec le serveur.");
+            return;
+        }
+        exit(1);
+    }
 
     // Mise à jour du caddie
     w->videTablePanier();
@@ -688,8 +700,6 @@ void handlerSIGUSR1(int sig)
                                 exit(1);
                             }
                         }
-
-                        
                     }
                     else
                     {
@@ -719,6 +729,13 @@ void handlerSIGUSR1(int sig)
                     break;
 
          case TIME_OUT : // TO DO (étape 6)
+
+                    w->logoutOK();
+                    if(strcmp(m.data2, "ErreurCaddie") == 0)
+                        w->dialogueErreur("Erreur", "Client déconnecté. Cause : ErreurCaddie");
+                    else
+                        w->dialogueErreur("Time OUT", "Client déconnecté. Cause : Inactivité");
+
                     break;
 
          case BUSY : // TO DO (étape 7)

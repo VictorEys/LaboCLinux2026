@@ -22,7 +22,7 @@ TAB_CONNEXIONS *tab;
 void afficheTab();
 void verifLogin(MESSAGE* mRecu, MESSAGE* mRep);
 int isClientConnect(int pidC);
-int requeteCaddie(MESSAGE* m);
+void requeteCaddie(MESSAGE* m);
 
 void handlerSIGINT(int sig);
 void handlerSIGCHLD(int sig);
@@ -246,7 +246,7 @@ int main()
       case LOGOUT :   // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete LOGOUT reçue de %d\n",getpid(),m.expediteur);
                       
-                      strcpy(tab->connexions[requeteCaddie(&m)].nom, "");
+                      requeteCaddie(&m);
 
                       break;
 
@@ -286,15 +286,21 @@ int main()
                       fprintf(stderr,"(SERVEUR %d) Requete CANCEL reçue de %d\n",getpid(),m.expediteur);
 
                       requeteCaddie(&m);
-                      
+
                       break;
 
       case CANCEL_ALL : // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete CANCEL_ALL reçue de %d\n",getpid(),m.expediteur);
+
+                      requeteCaddie(&m);
+
                       break;
 
       case PAYER : // TO DO
                       fprintf(stderr,"(SERVEUR %d) Requete PAYER reçue de %d\n",getpid(),m.expediteur);
+                      
+                      requeteCaddie(&m);
+
                       break;
 
       case NEW_PUB :  // TO DO
@@ -394,7 +400,7 @@ int isClientConnect(int pidC){
 }
 
 
-int requeteCaddie(MESSAGE* m)
+void requeteCaddie(MESSAGE* m)
 {
   int i;
   for(i = 0; i<6; i++)
@@ -406,7 +412,7 @@ int requeteCaddie(MESSAGE* m)
       {
         if(errno == EINTR)
         {
-          perror("Erreur de 'msgsnd' Client. Nouvel tentative...");
+          perror("Erreur de 'msgsnd' SERVEUR. Nouvel tentative...");
         }
         else
         {
@@ -418,8 +424,6 @@ int requeteCaddie(MESSAGE* m)
       break;
     }
   }
-
-  return i;
 }
 
 
@@ -496,10 +500,12 @@ void handlerSIGINT(int)
 
 
 void handlerSIGCHLD(int sig){
+  MESSAGE m;
   int pid;
+  int status;
 
   
-  while((pid = wait(NULL)) == -1)
+  while((pid = wait(&status)) == -1)
   {
     if(errno == EINTR)
     {
@@ -510,6 +516,7 @@ void handlerSIGCHLD(int sig){
     break;
   }
 
+
   if(pid != -1)
   {
     for(int i = 0; i < 6; i++)
@@ -517,7 +524,34 @@ void handlerSIGCHLD(int sig){
       if(tab->connexions[i].pidCaddie == pid)
       {
         tab->connexions[i].pidCaddie = 0;
+        strcpy(tab->connexions[i].nom, "");
         printf("Caddie %d a été supprimé.\n", pid);
+
+        if(WIFEXITED(status))
+        {
+          if(WEXITSTATUS(status) == 1)
+          {
+            m.type = tab->connexions[i].pidFenetre;
+            m.requete = TIME_OUT;
+            strcpy(m.data2, "ErreurCaddie");
+
+            if(kill(tab->connexions[i].pidFenetre, 0) == -1)
+              return;
+
+            while(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+            {
+              if(errno == EINTR)
+              {
+                continue;
+              }
+
+              perror("Erreur de 'msgsnd' Serveur -> logout client");
+              return;
+            }
+            kill(tab->connexions[i].pidFenetre, SIGUSR1);
+          }
+        }
+
         i = 6;
       }
     }

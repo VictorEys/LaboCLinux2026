@@ -26,8 +26,9 @@ int pidClient;
 void requeteACCESBD(MESSAGE *m, MESSAGE* reponse);
 void requeteACCESBDSansRep(MESSAGE *m);
 
-void handlerSIGALRM(int sig);
 void handlerSIGPIPE(int sig);
+void handlerSIGALRM(int sig);
+void handlerSIGTERM(int sig);
 
 int main(int argc,char* argv[])
 {
@@ -40,6 +41,7 @@ int main(int argc,char* argv[])
   // TO DO
   signal(SIGALRM, handlerSIGALRM);
   signal(SIGPIPE, handlerSIGPIPE);
+  signal(SIGTERM, handlerSIGTERM);
 
   // Recuperation de l'identifiant de la file de messages
   fprintf(stderr,"(CADDIE %d) Recuperation de l'id de la file de messages\n",getpid());
@@ -63,6 +65,8 @@ int main(int argc,char* argv[])
 
   while(1)
   {
+    alarm(10);
+
     if (msgrcv(idQ,&m,sizeof(MESSAGE)-sizeof(long),getpid(),0) == -1)
     {
       if(errno == EINTR)
@@ -73,6 +77,8 @@ int main(int argc,char* argv[])
       exit(1);
     }
 
+    alarm(0);
+
     switch(m.requete)
     {
       case LOGIN :    // TO DO
@@ -82,6 +88,19 @@ int main(int argc,char* argv[])
 
       case LOGOUT :   // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete LOGOUT reçue de %d\n",getpid(),m.expediteur);
+
+                      m.requete = CANCEL;
+
+                      for(int i=0; i < nbArticles; i++)
+                      {
+                        m.data1 = articles[i].id;
+                        sprintf(m.data2, "%d", articles[i].stock);
+                        requeteACCESBDSansRep(&m);
+                      }
+
+                      // On vide le panier
+                      nbArticles = 0;
+
                       close(fdWpipe);
                       exit(0);
                       break;
@@ -203,14 +222,24 @@ int main(int argc,char* argv[])
                       fprintf(stderr,"(CADDIE %d) Requete CANCEL_ALL reçue de %d\n",getpid(),m.expediteur);
 
                       // On envoie a AccesBD autant de requeres CANCEL qu'il y a d'articles dans le panier
+                      m.requete = CANCEL;
+
+                      for(int i=0; i < nbArticles; i++)
+                      {
+                        m.data1 = articles[i].id;
+                        sprintf(m.data2, "%d", articles[i].stock);
+                        requeteACCESBDSansRep(&m);
+                      }
 
                       // On vide le panier
+                      nbArticles = 0;
                       break;
 
       case PAYER :    // TO DO
                       fprintf(stderr,"(CADDIE %d) Requete PAYER reçue de %d\n",getpid(),m.expediteur);
 
                       // On vide le panier
+                      nbArticles = 0;
                       break;
     }
   }
@@ -275,15 +304,43 @@ void requeteACCESBDSansRep(MESSAGE *m)
 }
 
 
+
 void handlerSIGALRM(int sig)
 {
   fprintf(stderr,"(CADDIE %d) Time Out !!!\n",getpid());
 
   // Annulation du caddie et mise à jour de la BD
   // On envoie a AccesBD autant de requetes CANCEL qu'il y a d'articles dans le panier
+  MESSAGE m;
+  m.requete = CANCEL;
+
+  for(int i=0; i < nbArticles; i++)
+  {
+    m.data1 = articles[i].id;
+    sprintf(m.data2, "%d", articles[i].stock);
+    requeteACCESBDSansRep(&m);
+  }
 
   // Envoi d'un Time Out au client (s'il existe toujours)
-         
+  if(kill(pidClient, 0) == 0)
+  {
+    m.type = pidClient;
+    m.requete = TIME_OUT;
+    strcpy(m.data2, "");
+    while(msgsnd(idQ, &m, sizeof(MESSAGE) - sizeof(long), 0) == -1)
+    {
+      if(errno == EINTR)
+      {
+        continue;
+      }
+
+      perror("Erreur de 'msgsnd' Caddie");
+      close(fdWpipe);
+      exit(1);
+    }
+
+    kill(pidClient, SIGUSR1);
+  }
   exit(0);
 }
 
@@ -294,3 +351,7 @@ void handlerSIGPIPE(int sig)
   exit(1);
 }
 
+void handlerSIGTERM(int sig)
+{
+  exit(1);
+}
